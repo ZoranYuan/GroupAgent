@@ -1,34 +1,26 @@
-"""按房间收齐增量消息，并转换为领域消息对象."""
+"""收齐 IM 流式返回的本次已授权用户的群聊未读消息。"""
 
 from contextlib import aclosing
 
 from domain.auth_scope import AuthScope
 from domain.chat_message import ChatMessage
-from infra.rag.message_index import index_room_messages
 from transport.grpc.client import get_grpc_client
+from transport.grpc.proto.group_agent_pb2 import MessageStatus, MessageType
 
 
-async def sync_room_messages(
+async def get_group_unread_messages(
     *,
     auth_scope: AuthScope,
-    after_seq: int,
     limit: int = 100,
     timeout_seconds: float = 60.0,
-    index_messages: bool = True,
 ) -> list[ChatMessage]:
-    """收齐流式响应后返回完整增量消息列表，保留原消息状态.
-
-    收齐后构建 RAG 索引；索引完成进度由调用方在成功返回后更新。
-    流中途失败时向外抛出异常，不返回不完整的消息列表。
-    index_messages=False 时只拉取消息，由调用方安排后台索引。
-    """
+    """完整接收后返回正常非空文本；流中途失败时抛出，不返回部分结果。"""
     messages: list[ChatMessage] = []
     client = get_grpc_client()
     async with aclosing(
-        client.sync_room_messages(
+        client.get_group_unread_messages(
             token=auth_scope.token.get_secret_value(),
-            room_id=auth_scope.room_id,
-            after_seq=after_seq,
+            group_id=auth_scope.group_id,
             limit=limit,
             timeout_seconds=timeout_seconds,
         )
@@ -46,8 +38,9 @@ async def sync_room_messages(
                     send_time=message.send_time,
                 )
                 for message in batch.messages
+                if message.type == MessageType.MESSAGE_TYPE_TEXT
+                and message.status == MessageStatus.MESSAGE_STATUS_NORMAL
+                and message.content.strip()
             )
 
-    if index_messages:
-        await index_room_messages(room_id=auth_scope.room_id, messages=messages)
-    return messages
+    return sorted(messages, key=lambda message: message.seq)

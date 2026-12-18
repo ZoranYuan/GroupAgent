@@ -19,57 +19,57 @@ MESSAGE_TYPE_TEXT: MessageType
 MESSAGE_STATUS_NORMAL: MessageStatus
 MESSAGE_STATUS_RECALLED: MessageStatus
 
-class VerifyRoomAccessRequest(_message.Message):
-    __slots__ = ("room_id",)
-    ROOM_ID_FIELD_NUMBER: _ClassVar[int]
-    room_id: str
-    def __init__(self, room_id: _Optional[str] = ...) -> None: ...
+class VerifyGroupAccessRequest(_message.Message):
+    __slots__ = ("group_id",)
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
+    group_id: str
+    def __init__(self, group_id: _Optional[str] = ...) -> None: ...
 
-class VerifyRoomAccessResponse(_message.Message):
+class VerifyGroupAccessResponse(_message.Message):
     __slots__ = ("thread_id",)
     THREAD_ID_FIELD_NUMBER: _ClassVar[int]
     thread_id: str
     def __init__(self, thread_id: _Optional[str] = ...) -> None: ...
 
-class GetRoomUnreadMessagesRequest(_message.Message):
-    __slots__ = ("room_id", "limit")
-    ROOM_ID_FIELD_NUMBER: _ClassVar[int]
+class GetGroupUnreadMessagesRequest(_message.Message):
+    __slots__ = ("group_id", "limit")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
-    room_id: str
+    group_id: str
     limit: int
-    def __init__(self, room_id: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+    def __init__(self, group_id: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
 
-class GetRoomUnreadMessagesResponse(_message.Message):
+class GetGroupUnreadMessagesResponse(_message.Message):
     __slots__ = ("messages",)
     MESSAGES_FIELD_NUMBER: _ClassVar[int]
     messages: _containers.RepeatedCompositeFieldContainer[ChatMessage]
     def __init__(self, messages: _Optional[_Iterable[_Union[ChatMessage, _Mapping]]] = ...) -> None: ...
 
-class SyncRoomMessagesRequest(_message.Message):
-    __slots__ = ("room_id", "after_seq", "limit")
-    ROOM_ID_FIELD_NUMBER: _ClassVar[int]
+class SyncGroupMessagesRequest(_message.Message):
+    __slots__ = ("group_id", "after_seq", "limit")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     AFTER_SEQ_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
-    room_id: str
+    group_id: str
     after_seq: int
     limit: int
-    def __init__(self, room_id: _Optional[str] = ..., after_seq: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
+    def __init__(self, group_id: _Optional[str] = ..., after_seq: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
 
-class SyncRoomMessagesResponse(_message.Message):
+class SyncGroupMessagesResponse(_message.Message):
     __slots__ = ("messages",)
     MESSAGES_FIELD_NUMBER: _ClassVar[int]
     messages: _containers.RepeatedCompositeFieldContainer[ChatMessage]
     def __init__(self, messages: _Optional[_Iterable[_Union[ChatMessage, _Mapping]]] = ...) -> None: ...
 
-class SearchRoomMessagesRequest(_message.Message):
-    __slots__ = ("room_id", "ranges", "limit")
-    ROOM_ID_FIELD_NUMBER: _ClassVar[int]
+class SearchGroupMessagesRequest(_message.Message):
+    __slots__ = ("group_id", "ranges", "limit")
+    GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     RANGES_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
-    room_id: str
+    group_id: str
     ranges: _containers.RepeatedCompositeFieldContainer[MessageSeqRange]
     limit: int
-    def __init__(self, room_id: _Optional[str] = ..., ranges: _Optional[_Iterable[_Union[MessageSeqRange, _Mapping]]] = ..., limit: _Optional[int] = ...) -> None: ...
+    def __init__(self, group_id: _Optional[str] = ..., ranges: _Optional[_Iterable[_Union[MessageSeqRange, _Mapping]]] = ..., limit: _Optional[int] = ...) -> None: ...
 
 class MessageSeqRange(_message.Message):
     __slots__ = ("seq_start", "seq_end")
@@ -79,7 +79,7 @@ class MessageSeqRange(_message.Message):
     seq_end: int
     def __init__(self, seq_start: _Optional[int] = ..., seq_end: _Optional[int] = ...) -> None: ...
 
-class SearchRoomMessagesResponse(_message.Message):
+class SearchGroupMessagesResponse(_message.Message):
     __slots__ = ("messages",)
     MESSAGES_FIELD_NUMBER: _ClassVar[int]
     messages: _containers.RepeatedCompositeFieldContainer[ChatMessage]

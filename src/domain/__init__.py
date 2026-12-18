@@ -1,1 +1,1 @@
-"""Room Agent 的领域对象."""
+"""Group Agent 的领域对象."""

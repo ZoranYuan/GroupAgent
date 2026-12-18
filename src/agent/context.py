@@ -7,5 +7,5 @@ from domain.auth_scope import AuthScope
 
 
 class AgentRuntimeContext(BaseModel):
-    """一次图运行内已校验的用户身份和 Room 访问范围."""
+    """一次图运行内已校验的用户身份和 Group 访问范围."""
     auth_scope: AuthScope
