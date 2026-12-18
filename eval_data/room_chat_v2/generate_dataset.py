@@ -1,4 +1,4 @@
-"""Generate a deterministic, broad-topic and long-span room-chat benchmark."""
+"""Generate a deterministic, broad-topic and long-span group-chat benchmark."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 OUT_DIR = Path(__file__).parent
-ROOM_ID = "eval-room-v2"
+GROUP_ID = "eval-group-v2"
 CONVERSATION_ID = "eval-conversation-v2"
 SEED = 20261101
 MESSAGE_COUNT = 4000
@@ -18,7 +18,7 @@ PEOPLE = [
     ("u05", "小雨"), ("u06", "陈默"), ("u07", "阿哲"), ("u08", "佳佳"),
 ]
 
-# Each topic resumes much later in the room. Evidence indices point into the
+# Each topic resumes much later in the group. Evidence indices point into the
 # eight messages below: 0-3 are the first discussion, 4-7 the later follow-up.
 SCENARIOS = [
     {
@@ -512,7 +512,7 @@ def generate() -> None:
         seq = len(rows) + 1
         sender_id, sender_name = PEOPLE[sender_index]
         rows.append({
-            "message_id": f"v2-msg-{seq:06d}", "room_id": ROOM_ID,
+            "message_id": f"v2-msg-{seq:06d}", "group_id": GROUP_ID,
             "conversation_id": CONVERSATION_ID, "sender_id": sender_id,
             "sender_name": sender_name, "seq": seq, "type": 0,
             "content": content, "status": 0,
@@ -553,7 +553,7 @@ def generate() -> None:
         for question, answer, indices in scenario["queries"]:
             queries.append({
                 "qid": f"v2-q-{len(queries) + 1:03d}",
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "question": question,
                 "answerable": True,
                 "answer": answer,
@@ -563,7 +563,7 @@ def generate() -> None:
             })
     for question in UNANSWERABLE:
         queries.append({
-            "qid": f"v2-q-{len(queries) + 1:03d}", "room_id": ROOM_ID,
+            "qid": f"v2-q-{len(queries) + 1:03d}", "group_id": GROUP_ID,
             "question": question, "answerable": False, "answer": None,
             "gold_seqs": [], "category": "unanswerable", "source": "manual_unanswerable",
         })

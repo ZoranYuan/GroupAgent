@@ -39,7 +39,7 @@ DATA_DIR = Path(__file__).parent
 CHILD_PATH = DATA_DIR / "child_chunks.jsonl"
 QUERY_PATH = DATA_DIR / "parameter_queries_80.jsonl"
 RESULT_PATH = DATA_DIR / "parameter_sweep_80_results.json"
-ROOM_ID = "eval-room-v3"
+GROUP_ID = "eval-group-v3"
 K_GRID = [5, 10, 20, 30]
 L_GRID = [5, 10, 20, 30, 40, 60]
 N_GRID = [1, 3, 5]
@@ -194,7 +194,7 @@ async def run() -> None:
         indexing_ms = (perf_counter() - started) * 1000
 
         filters = MetadataFilters(
-            filters=[ExactMatchFilter(key="room_id", value=ROOM_ID)]
+            filters=[ExactMatchFilter(key="group_id", value=GROUP_ID)]
         )
         # Exclude one-time model loading from the per-query timing.
         await rerank_chat_chunks(
@@ -282,7 +282,7 @@ async def run() -> None:
                 print(f"evaluated {position}/{len(questions)}", flush=True)
 
         result_data: dict[str, Any] = {
-            "dataset": "room_chat_v3_parameter_queries_80",
+            "dataset": "group_chat_v3_parameter_queries_80",
             "questions": len(questions),
             "unique_target_children": len({q["target_child_id"] for q in questions}),
             "child_chunks": len(nodes),

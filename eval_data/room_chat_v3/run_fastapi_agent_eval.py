@@ -1,4 +1,4 @@
-"""通过本机 FastAPI/SSE 跑完整 room_chat_v3 问答集。"""
+"""通过本机 FastAPI/SSE 跑完整 group_chat_v3 问答集。"""
 
 # 必须在导入配置、PyMilvus 前覆盖本次评测的 collection 与 Milvus URI。
 # ruff: noqa: E402
@@ -21,7 +21,7 @@ from uuid import uuid4
 
 os.environ["MILVUS_URI"] = os.environ.get("MILVUS_URI", "http://milvus:19530")
 EVAL_RUN_ID = uuid4().hex[:10]
-EVAL_COLLECTION = f"eval_room_chat_v3_{EVAL_RUN_ID}"
+EVAL_COLLECTION = f"eval_group_chat_v3_{EVAL_RUN_ID}"
 os.environ["MILVUS_HYBRID_COLLECTION"] = EVAL_COLLECTION
 
 import httpx
@@ -37,10 +37,10 @@ from agent.context import AgentRuntimeContext
 from config.config import settings
 from domain.auth_scope import AuthScope
 from domain.time_hint import TimeHint
-from harness.grpc import search_room_messages as grpc_search_module
+from harness.grpc import search_group_messages as grpc_search_module
 from infra.rag.message_retriever import retrieve_message_chunks, rerank_chat_chunks
 from infra.rag.vector.vector_store import close_vector_store, get_vector_index
-from transport.grpc.proto import room_agent_pb2
+from transport.grpc.proto import group_agent_pb2
 
 DATA_DIR = Path(__file__).parent
 CORPUS_PATH = DATA_DIR / "corpus.jsonl"
@@ -48,7 +48,7 @@ QUERIES_PATH = DATA_DIR / "queries.jsonl"
 CHILD_CHUNKS_PATH = DATA_DIR / "child_chunks.jsonl"
 CHILD_HASH_PATH = DATA_DIR / "child_chunks.corpus.sha256"
 RESULT_PATH = DATA_DIR / f"fastapi_agent_final_{EVAL_RUN_ID}.json"
-ROOM_ID = "eval-room-v3"
+GROUP_ID = "eval-group-v3"
 PORT = int(os.environ.get("RAG_EVAL_PORT", "8765"))
 
 active_trace: dict[str, Any] | None = None
@@ -119,7 +119,7 @@ async def local_search_messages(
     """保留生产检索及 reranker，只把召回父块映射到本地合成 IM 消息。"""
     started = time.perf_counter()
     hits = await retrieve_message_chunks(
-        query=query, room_id=ROOM_ID, time_hint=time_hint, topk=topk
+        query=query, group_id=GROUP_ID, time_hint=time_hint, topk=topk
     )
     elapsed_ms = (time.perf_counter() - started) * 1000
     child_ids = [hit.node.node_id for hit in hits]
@@ -219,7 +219,7 @@ async def main() -> None:
     print(f"Indexed {len(children)} child chunks into temporary collection {collection}.", flush=True)
 
     # 排除本地模型加载、Milvus 首次连接和模型服务首次连接对样本 P99 的污染。
-    await retrieve_message_chunks(query="评测预热", room_id=ROOM_ID)
+    await retrieve_message_chunks(query="评测预热", group_id=GROUP_ID)
     await rerank_chat_chunks(
         query="评测预热",
         candidates=[NodeWithScore(node=children[0], score=0.0)],
@@ -233,26 +233,26 @@ async def main() -> None:
         pass
 
     # 仅替换 IM 的消息来源；搜索工具仍调用生产混合检索与 Cross-Encoder。
-    grpc_search_module.search_room_messages = local_search_messages
+    grpc_search_module.search_group_messages = local_search_messages
 
-    import agent.tools.sync_room_messages as sync_tool_module
+    import agent.tools.sync_group_messages as sync_tool_module
 
-    @tool("sync_room_messages")
-    async def local_sync_room_messages(runtime: ToolRuntime[AgentRuntimeContext]) -> dict[str, object]:
+    @tool("sync_group_messages")
+    async def local_sync_group_messages(runtime: ToolRuntime[AgentRuntimeContext]) -> dict[str, object]:
         """评测适配器：合成语料没有在线增量消息。"""
         return {"status": "success", "messages": [], "extra_message": "当前没有新增消息。"}
 
-    sync_tool_module.sync_room_messages = local_sync_room_messages
+    sync_tool_module.sync_group_messages = local_sync_group_messages
 
     from transport.http.routers import agent as agent_router_module
     from transport.http.app import app
 
-    async def fake_verify(*, token: str, room_id: str) -> Any:
+    async def fake_verify(*, token: str, group_id: str) -> Any:
         global request_number
         request_number += 1
-        return room_agent_pb2.VerifyRoomAccessResponse(thread_id=f"eval-v3-{request_number}")
+        return group_agent_pb2.VerifyGroupAccessResponse(thread_id=f"eval-v3-{request_number}")
 
-    agent_router_module.verify_room_access = fake_verify
+    agent_router_module.verify_group_access = fake_verify
 
     # FastAPI 路由与 SSE 协议走真实 Uvicorn HTTP 服务。
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="critical"))
@@ -279,7 +279,7 @@ async def main() -> None:
                 try:
                     async with http.stream(
                         "POST",
-                        f"http://127.0.0.1:{PORT}/api/v1/rooms/{ROOM_ID}/agent",
+                        f"http://127.0.0.1:{PORT}/api/v1/groups/{GROUP_ID}/agent",
                         cookies={"access_token": "evaluation-only"},
                         json={"task": "chat", "question": query["question"]},
                     ) as response:
@@ -414,7 +414,7 @@ async def main() -> None:
     )
     matched_answer_clauses = answer_clause_metrics(completed_answerable)
     summary = {
-        "dataset": "room_chat_v3",
+        "dataset": "group_chat_v3",
         "corpus_messages": len(corpus),
         "child_chunks": len(children),
         "question_count": len(queries),
@@ -462,7 +462,7 @@ async def main() -> None:
             "search_total": sum(row["search_tool_calls"] for row in records),
             "search_mean_per_question": round(statistics.mean(row["search_tool_calls"] for row in records), 3) if records else None,
             "search_query_total": sum(len(row["search_calls"]) for row in records),
-            "sync_total": sum(name == "sync_room_messages" for row in records for name in row["tool_names"]),
+            "sync_total": sum(name == "sync_group_messages" for row in records for name in row["tool_names"]),
             "tool_limit_reached_outputs": sum("Tool call limit reached" in row["answer_text"] for row in records),
         },
         "latency_ms": {

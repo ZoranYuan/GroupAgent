@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 OUT_DIR = Path(__file__).parent
-ROOM_ID = "eval-room-v3"
+GROUP_ID = "eval-group-v3"
 CONVERSATION_ID = "eval-conversation-v3"
 SEED = 20261103
 MESSAGE_COUNT = 3000
@@ -61,7 +61,7 @@ SINGLE_CASES = [
     ("名侦探柯南剧场版", "假期想挑一部节奏快、适合大家一起看的动画电影。", "可以选《名侦探柯南：贝克街的亡灵》，推理和虚拟世界设定都挺抓人。", "我小时候看过，想再补一次。", "推荐一起重看的柯南剧场版是哪一部？", "《名侦探柯南：贝克街的亡灵》"),
 ]
 
-# Multi-block questions: each fact is placed in a distant part of the room history.
+# Multi-block questions: each fact is placed in a distant part of the group history.
 # Every multi-block question requires exactly three distinct evidence blocks.
 MULTI_CASES = [
     ("周末补番", "我投《葬送的芙莉莲》，想看它的旅行和日常。", "周六晚上八点开投影吧。", "先看两集，看到十点就收。", "大家选了哪部番、几点开始、准备看几集？", "《葬送的芙莉莲》；周六晚八点；两集", 3),
@@ -243,7 +243,7 @@ class DatasetBuilder:
         self.messages.append(
             {
                 "message_id": message_id,
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "sender_id": sender_id,
                 "sender_name": sender_name,
@@ -287,7 +287,7 @@ class DatasetBuilder:
     ) -> None:
         query = {
             "qid": f"{kind}_{sum(row['qid'].startswith(kind + '_') for row in self.queries) + 1:03d}",
-            "room_id": ROOM_ID,
+            "group_id": GROUP_ID,
             "question": question,
             "answerable": bool(evidence_groups),
             "answer": answer,

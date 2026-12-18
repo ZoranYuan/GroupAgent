@@ -24,7 +24,7 @@ os.environ["MILVUS_URI"] = MILVUS_URI
 
 from agent.model import chat_model
 from agent.prompts.chat import CHAT_PROMPT
-from agent.tools.search_room_messages import search_messages
+from agent.tools.search_group_messages import search_messages
 from domain.time_hint import TimeHint
 from infra.rag.message_retriever import (
     rerank_chat_chunks,

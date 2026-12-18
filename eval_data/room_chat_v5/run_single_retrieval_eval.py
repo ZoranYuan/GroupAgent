@@ -89,7 +89,7 @@ async def run():
         # response. Taking its first L results preserves the requested RRF TopL.
         retriever = index.as_retriever(similarity_top_k=K,
             vector_store_query_mode=VectorStoreQueryMode.HYBRID,
-            filters=MetadataFilters(filters=[ExactMatchFilter(key="room_id", value="eval-room-v5")]))
+            filters=MetadataFilters(filters=[ExactMatchFilter(key="group_id", value="eval-group-v5")]))
         records = []
         with (OUT / "results.jsonl").open("w") as output:
             for position, question in enumerate(questions, 1):

@@ -1,4 +1,4 @@
-"""Build isolated Milvus indexes and compare retrieval modes on room_chat_v1."""
+"""Build isolated Milvus indexes and compare retrieval modes on group_chat_v1."""
 
 from __future__ import annotations
 
@@ -33,10 +33,10 @@ QUERIES_PATH = ROOT / "queries.jsonl"
 RESULT_PATH = ROOT / "retrieval_results.json"
 CHUNKS_PATH = ROOT / "child_chunks.jsonl"
 CHUNKS_CORPUS_HASH_PATH = ROOT / "child_chunks.corpus.sha256"
-ROOM_ID = "eval-room-001"
+GROUP_ID = "eval-group-001"
 TOP_K = 5
 RERANK_TOP_N = 3
-COLLECTION_STEM = "room_agent_eval_v1_20261031"
+COLLECTION_STEM = "group_agent_eval_v1_20261031"
 DENSE_COLLECTION = f"{COLLECTION_STEM}_dense"
 HYBRID_COLLECTION = f"{COLLECTION_STEM}_hybrid"
 SEQ_PATTERN = re.compile(r"\[seq=(\d+),")
@@ -145,7 +145,7 @@ async def run() -> None:
         ]
         print(f"loaded cached child_chunks={len(children)}", flush=True)
     else:
-        _, children = await build_message_chunks(room_id=ROOM_ID, messages=messages)
+        _, children = await build_message_chunks(group_id=GROUP_ID, messages=messages)
         with CHUNKS_PATH.open("w", encoding="utf-8") as file:
             for child in children:
                 file.write(
@@ -201,7 +201,7 @@ async def run() -> None:
         await dense_index.ainsert_nodes(children)
         print("indexes_ready", flush=True)
 
-        filters = MetadataFilters(filters=[ExactMatchFilter(key="room_id", value=ROOM_ID)])
+        filters = MetadataFilters(filters=[ExactMatchFilter(key="group_id", value=GROUP_ID)])
         dense_retriever = dense_index.as_retriever(similarity_top_k=TOP_K, filters=filters)
         hybrid_retriever = hybrid_index.as_retriever(
             similarity_top_k=TOP_K,
@@ -258,8 +258,8 @@ async def run() -> None:
                 print(f"evaluated {number}/{len(queries)}", flush=True)
 
         result = {
-            "dataset": "room_chat_v1",
-            "room_id": ROOM_ID,
+            "dataset": "group_chat_v1",
+            "group_id": GROUP_ID,
             "message_count": len(messages),
             "query_count": len(queries),
             "answerable_count": sum(bool(q["answerable"]) for q in queries),

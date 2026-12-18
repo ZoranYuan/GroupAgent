@@ -1,4 +1,4 @@
-"""Generate the deterministic Room Agent retrieval evaluation fixture."""
+"""Generate the deterministic Group Agent retrieval evaluation fixture."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 OUT_DIR = Path(__file__).parent
-ROOM_ID = "eval-room-001"
+GROUP_ID = "eval-group-001"
 CONVERSATION_ID = "eval-conversation-001"
 SEED = 20261031
 MESSAGE_COUNT = 4000
@@ -128,7 +128,7 @@ def generate() -> None:
         rows.append(
             {
                 "message_id": f"mock-msg-{seq:06d}",
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "sender_id": sender[0],
                 "sender_name": sender[1],
@@ -196,7 +196,7 @@ def generate() -> None:
                 qa_rows.append(
                     {
                         "qid": f"q-{len(qa_rows) + 1:03d}",
-                        "room_id": ROOM_ID,
+                        "group_id": GROUP_ID,
                         "question": qa["question"],
                         "answerable": True,
                         "answer": qa["answer"],
@@ -236,7 +236,7 @@ def generate() -> None:
         qa_rows.append(
             {
                 "qid": f"q-{len(qa_rows) + 1:03d}",
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "question": question,
                 "answerable": False,
                 "answer": None,

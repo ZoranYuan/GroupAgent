@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 OUT_DIR = Path(__file__).parent
 SEED = 20261109
-ROOM_ID = "eval-room-v5"
+GROUP_ID = "eval-group-v5"
 CONVERSATION_ID = "eval-conversation-v5"
 TIMEZONE = ZoneInfo("Asia/Shanghai")
 PARENT_MESSAGE_LIMIT = 50
@@ -334,7 +334,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
         sender_id, sender_name = PEOPLE[(seq - 1) % len(PEOPLE)]
         row: dict[str, object] = {
             "message_id": f"v5-m{seq:06d}",
-            "room_id": ROOM_ID,
+            "group_id": GROUP_ID,
             "conversation_id": CONVERSATION_ID,
             "sender_id": sender_id,
             "sender_name": sender_name,
@@ -402,7 +402,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             parent_id = f"v5-parent-{len(parents) + 1:04d}"
             parents.append({
                 "id": parent_id,
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "seq_start": current[0]["seq"],
                 "seq_end": current[-1]["seq"],
@@ -420,7 +420,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
         parent_id = f"v5-parent-{len(parents) + 1:04d}"
         parents.append({
             "id": parent_id,
-            "room_id": ROOM_ID,
+            "group_id": GROUP_ID,
             "conversation_id": CONVERSATION_ID,
             "seq_start": current[0]["seq"],
             "seq_end": current[-1]["seq"],
@@ -446,7 +446,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             "text": text[:CHILD_CHAR_LIMIT],
             "metadata": {
                 "parent_id": parent_id,
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "topic": topic,
                 "seqs": [str(item["seq"]) for item in members],
@@ -494,7 +494,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             "child_id": child_for_message[answer_message_id],
         }]
         query["expected_evidence_blocks"] = 1
-        query["room_id"] = ROOM_ID
+        query["group_id"] = GROUP_ID
         queries.append(query)
 
     # 100 no-time questions: 50 single-evidence, 35 two-evidence, 15 three-evidence.
@@ -522,7 +522,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             "kind": "plain",
             "gold_evidence_groups": gold_groups,
             "expected_evidence_blocks": len(gold_groups),
-            "room_id": ROOM_ID,
+            "group_id": GROUP_ID,
         })
 
     if len(corpus) != MESSAGE_COUNT or len(queries) != 200 or len(PEOPLE) != 50:

@@ -38,7 +38,7 @@ from llama_index.core.schema import MetadataMode, NodeWithScore, TextNode
 DATA = Path(__file__).parent
 ROOT = DATA.parents[1]
 OUT = DATA / "code_topic_eval"
-ROOM = "eval-room-v5"
+GROUP = "eval-group-v5"
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -182,7 +182,7 @@ async def run() -> None:
             else:
                 batch_started = time.perf_counter()
                 parents, children = await message_index.build_message_chunks(
-                    room_id=ROOM, messages=batches[position],
+                    group_id=GROUP, messages=batches[position],
                 )
                 result = {
                     "parent_id": parents[0].id,
@@ -268,7 +268,7 @@ async def run() -> None:
         print("loading reranker", flush=True)
         await get_message_reranker()
         print(f"reranker ready: {time.perf_counter()-stage:.2f}s", flush=True)
-        await retrieve_message_chunks(query=questions[0]["question"], room_id=ROOM)
+        await retrieve_message_chunks(query=questions[0]["question"], group_id=GROUP)
         records = []
         with (OUT / "results.jsonl").open("w") as output:
             for position, question in enumerate(questions, 1):
@@ -280,7 +280,7 @@ async def run() -> None:
                         row[mode] = {**row["time_off"], "reused_identical_query": True}
                         continue
                     stage = time.perf_counter()
-                    hits = await retrieve_message_chunks(query=question["question"], room_id=ROOM, time_hint=mode_hint)
+                    hits = await retrieve_message_chunks(query=question["question"], group_id=GROUP, time_hint=mode_hint)
                     assert len(hits) <= 3
                     row[mode] = {"top3": [hit_record(hit) for hit in hits],
                                  "elapsed_ms": (time.perf_counter()-stage)*1000}

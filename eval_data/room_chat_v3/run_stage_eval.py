@@ -60,7 +60,7 @@ from run_retrieval_eval import (
     to_messages,
 )
 
-ROOM_ID = "eval-room-v3"
+GROUP_ID = "eval-group-v3"
 RESULT_PATH = DATA_DIR / "retrieval_stage_results.json"
 OUTPUT_COLLECTION = f"eval_stage_v3_{uuid4().hex[:12]}"
 
@@ -335,7 +335,7 @@ async def run_stage_evaluation() -> None:
         reranker_warmup_ms = (perf_counter() - warmup_started) * 1000
 
         filters = MetadataFilters(
-            filters=[ExactMatchFilter(key="room_id", value=ROOM_ID)]
+            filters=[ExactMatchFilter(key="group_id", value=GROUP_ID)]
         )
         now = datetime.now(ZoneInfo(settings.rag_timezone)).isoformat()
         system_message = SystemMessage(
@@ -616,7 +616,7 @@ async def run_stage_evaluation() -> None:
             },
         }
         result = {
-            "dataset": "room_chat_v3",
+            "dataset": "group_chat_v3",
             "message_count": len(messages),
             "question_count": len(queries),
             "answerable_count": len(answerable),

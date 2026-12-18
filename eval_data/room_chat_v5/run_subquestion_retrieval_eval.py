@@ -45,7 +45,7 @@ from pymilvus import MilvusClient
 DATA_DIR = Path(__file__).parent
 RESULT_PATH = DATA_DIR / "subquestion_retrieval_eval.json"
 COLLECTION = f"eval_v5_{uuid4().hex[:10]}"
-ROOM_ID = "eval-room-v5"
+GROUP_ID = "eval-group-v5"
 
 
 class SearchQuery(BaseModel):
@@ -161,7 +161,7 @@ async def run() -> None:
             similarity_top_k=settings.rag_candidate_top_k,
             vector_store_query_mode=VectorStoreQueryMode.HYBRID,
             filters=MetadataFilters(
-                filters=[ExactMatchFilter(key="room_id", value=ROOM_ID)]
+                filters=[ExactMatchFilter(key="group_id", value=GROUP_ID)]
             ),
         )
 
@@ -300,7 +300,7 @@ async def run() -> None:
         plain = [row for row in records if row["kind"] == "plain"]
         temporal_hint_rows = [row for row in temporal if row["tool_called"]]
         result = {
-            "dataset": "room_chat_v5",
+            "dataset": "group_chat_v5",
             "messages": 10_000,
             "senders": 50,
             "parent_count": len(read_jsonl(DATA_DIR / "parent_chunks.jsonl")),

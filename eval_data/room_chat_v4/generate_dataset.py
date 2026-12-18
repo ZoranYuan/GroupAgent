@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 OUT_DIR = Path(__file__).parent
 SEED = 20261108
-ROOM_ID = "eval-room-v4"
+GROUP_ID = "eval-group-v4"
 CONVERSATION_ID = "eval-conversation-v4"
 MESSAGES_PER_PARENT = 50
 DATES = [date(2026, 7, 20) + timedelta(days=21 * index) for index in range(5)]
@@ -255,7 +255,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             sender_id, sender_name = PEOPLE[(parent_index * 7 + offset * 13) % len(PEOPLE)]
             row = {
                 "message_id": f"v4-m{seq:06d}",
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "sender_id": sender_id,
                 "sender_name": sender_name,
@@ -280,7 +280,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             sender_id, sender_name = rng.choice(PEOPLE)
             row = {
                 "message_id": f"v4-m{seq:06d}",
-                "room_id": ROOM_ID,
+                "group_id": GROUP_ID,
                 "conversation_id": CONVERSATION_ID,
                 "sender_id": sender_id,
                 "sender_name": sender_name,
@@ -312,7 +312,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
                 "text": f"主题：{child_topic}\n摘要：{summary}",
                 "metadata": {
                     "parent_id": parent_id,
-                    "room_id": ROOM_ID,
+                    "group_id": GROUP_ID,
                     "conversation_id": CONVERSATION_ID,
                     "topic": child_topic,
                     "seqs": [str(row["seq"]) for row in group],
@@ -334,7 +334,7 @@ def build() -> tuple[list[dict[str, object]], list[dict[str, object]], list[dict
             "child_id": event["child_id"],
         }]
         query["expected_evidence_blocks"] = 1
-        query["room_id"] = ROOM_ID
+        query["group_id"] = GROUP_ID
 
     if len(corpus) != 10_000 or len(queries) != 200 or len(children) != 800:
         raise ValueError((len(corpus), len(queries), len(children)))

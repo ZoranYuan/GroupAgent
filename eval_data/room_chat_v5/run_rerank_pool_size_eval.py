@@ -170,7 +170,7 @@ async def main() -> None:
     }
     summary = {
         "parameters": {
-            "dataset": "room_chat_v5 single-evidence subset",
+            "dataset": "group_chat_v5 single-evidence subset",
             "questions": len(output_rows),
             "rrf_candidates": 10,
             "reranker_pools_compared": [5, 10],

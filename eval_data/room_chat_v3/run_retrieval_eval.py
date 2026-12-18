@@ -123,7 +123,7 @@ async def build_child_chunks(messages: list[ChatMessage]) -> list[TextNode]:
             members = [message_by_seq[seq] for seq in group.seqs]
             metadata = {
                 "parent_id": parent_id,
-                "room_id": "eval-room-v3",
+                "group_id": "eval-group-v3",
                 "topic": group.topic,
                 "seqs": group.seqs,
                 "start_time": min(message.send_time for message in members),
@@ -360,7 +360,7 @@ async def run_evaluation() -> None:
             similarity_top_k=settings.rag_candidate_top_k,
             vector_store_query_mode=VectorStoreQueryMode.HYBRID,
             filters=MetadataFilters(
-                filters=[ExactMatchFilter(key="room_id", value="eval-room-v3")]
+                filters=[ExactMatchFilter(key="group_id", value="eval-group-v3")]
             ),
         )
         print(
@@ -505,7 +505,7 @@ async def run_evaluation() -> None:
             }
 
         result = {
-            "dataset": "room_chat_v3",
+            "dataset": "group_chat_v3",
             "message_count": len(messages),
             "question_count": len(queries),
             "answerable_count": len(answerable_queries),
