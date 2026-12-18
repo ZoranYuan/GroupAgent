@@ -1,4 +1,4 @@
-"""定义 Room Agent 的 HTTP 路由."""
+"""定义 Group Agent 的 HTTP 路由."""
 
 import json
 from collections.abc import AsyncIterator
@@ -10,22 +10,22 @@ from fastapi.responses import StreamingResponse
 from pydantic import SecretStr
 
 from agent.context import AgentRuntimeContext
-from agent.state import AgentTask, RoomAgentState
+from agent.state import AgentTask, GroupAgentState
 from domain.auth_scope import AuthScope
 from infra.monitoring import AGENT_FIRST_TOKEN_DURATION
 from harness.runner import stream_agent_events
-from harness.grpc.verify_room_access import verify_room_access
+from harness.grpc.verify_group_access import verify_group_access
 from transport.http.exceptions import MissingAuthTokenError
 from transport.http.schemas.agent import AgentTaskRequest, ChatTaskRequest
 
 router = APIRouter(
-    prefix="/rooms",
+    prefix="/groups",
     tags=["Agent"],
 )
 
 
-async def _room_event_stream(
-    state: RoomAgentState,
+async def _group_event_stream(
+    state: GroupAgentState,
     thread_id: str,
     runtime_context: AgentRuntimeContext,
     request_started_at: float,
@@ -59,18 +59,18 @@ def _encode_sse(event: str, data: dict[str, object]) -> str:
 def _build_agent_state(
     *,
     request: AgentTaskRequest,
-) -> RoomAgentState:
+) -> GroupAgentState:
     """只构造本次任务输入，未读快照由摘要节点按需获取."""
     question = request.question if isinstance(request, ChatTaskRequest) else None
-    return RoomAgentState(
+    return GroupAgentState(
         task=AgentTask(request.task),
         question=question,
     )
 
 
-@router.post("/{room_id}/agent")
-async def run_room_agent(
-    room_id: str,
+@router.post("/{group_id}/agent")
+async def run_group_agent(
+    group_id: str,
     body: AgentTaskRequest,
     token: Annotated[str | None, Cookie(alias="access_token")] = None,
 ) -> StreamingResponse:
@@ -79,9 +79,9 @@ async def run_room_agent(
     if not token:
         raise MissingAuthTokenError
 
-    auth = await verify_room_access(
+    auth = await verify_group_access(
         token=token,
-        room_id=room_id,
+        group_id=group_id,
     )
 
     state = _build_agent_state(
@@ -92,13 +92,13 @@ async def run_room_agent(
 
     runtime_context = AgentRuntimeContext(
         auth_scope=AuthScope(
-            room_id=room_id,
+            group_id=group_id,
             token=SecretStr(token),
         ),
     )
 
     return StreamingResponse(
-        _room_event_stream(
+        _group_event_stream(
             state,
             thread_id,
             runtime_context,

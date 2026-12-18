@@ -4,19 +4,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from harness.exceptions import (
-    RoomAuthorizationError,
+    GroupAuthorizationError,
 )
 from transport.exception_maps import HTTP_EXCEPTION_MAP
 from transport.grpc.exceptions import GrpcAuthNotConfiguredError
 from transport.http.exceptions import MissingAuthTokenError
 
 
-async def _handle_room_authorization_error(
+async def _handle_group_authorization_error(
     _request: Request,
     error: Exception,
 ) -> JSONResponse:
     """转换 Harness 认证和权限异常."""
-    if not isinstance(error, RoomAuthorizationError):
+    if not isinstance(error, GroupAuthorizationError):
         raise error
 
     status_code, detail = HTTP_EXCEPTION_MAP[type(error)]
@@ -53,8 +53,8 @@ async def _handle_grpc_auth_not_configured(
 def register_http_exception_handlers(app: FastAPI) -> None:
     """向 FastAPI 应用注册统一的认证异常处理器."""
     app.add_exception_handler(
-        RoomAuthorizationError,
-        _handle_room_authorization_error,
+        GroupAuthorizationError,
+        _handle_group_authorization_error,
     )
     app.add_exception_handler(
         MissingAuthTokenError,

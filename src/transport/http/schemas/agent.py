@@ -1,4 +1,4 @@
-"""Room Agent HTTP 请求 DTO."""
+"""Group Agent HTTP 请求 DTO."""
 
 from typing import Annotated, Literal, TypeAlias
 
@@ -8,13 +8,13 @@ NonEmptyQuestion = Annotated[str, StringConstraints(strip_whitespace=True, min_l
 
 
 class SummaryTaskRequest(BaseModel):
-    """生成 Room 未读消息摘要的请求."""
+    """生成 Group 未读消息摘要的请求."""
 
     task: Literal["summary"]
 
 
 class ChatTaskRequest(BaseModel):
-    """向 Room Agent 提问的请求."""
+    """向 Group Agent 提问的请求."""
 
     task: Literal["chat"]
     question: NonEmptyQuestion
