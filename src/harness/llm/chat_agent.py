@@ -1,4 +1,4 @@
-"""执行房间问答 Agent。"""
+"""执行群聊问答 Agent。"""
 
 from collections.abc import Sequence
 from datetime import datetime
@@ -14,14 +14,16 @@ from agent.context import AgentRuntimeContext
 from agent.model import chat_model
 from agent.prompts.chat import CHAT_PROMPT
 from agent.schemas.chat import ChatAgentOutput
-from agent.tools.search_room_messages import search_messages
-from agent.tools.sync_room_messages import sync_room_messages
+from agent.tools.search_group_messages import search_messages
+from agent.tools.sync_group_messages import sync_group_messages
 from config.config import settings
 from harness.llm.agent_execution import run_agent
 from harness.middleware.model_retry import AgentRetryMiddleware
+from harness.middleware.tool_error_recovery import ToolErrorRecoveryMiddleware
 from harness.middleware.tool_result_cache import ToolResultCacheMiddleware
 
 middleware = [
+    # 预算层在最外，限制模型发起的工具调用次数。
     ToolCallLimitMiddleware(run_limit=3, exit_behavior="continue"),
     ToolCallLimitMiddleware(
         tool_name="search_messages",
@@ -29,18 +31,21 @@ middleware = [
         exit_behavior="continue",
     ),
     ToolCallLimitMiddleware(
-        tool_name="sync_room_messages",
+        tool_name="sync_group_messages",
         run_limit=1,
         exit_behavior="continue",
     ),
     AgentRetryMiddleware(),
     ToolResultCacheMiddleware(),
+    # 错误护栏放最内层：瞬时错误重试只重调真正的工具 handler，
+    # 不重复消耗外层预算、不重复走缓存。预算限制的是模型决策次数。
+    ToolErrorRecoveryMiddleware(),
 ]
 
 chat_agent = create_agent(
     model=chat_model,
     response_format=ChatAgentOutput,
-    tools=[search_messages, sync_room_messages],
+    tools=[search_messages, sync_group_messages],
     system_prompt=CHAT_PROMPT.format_messages()[0].text,
     context_schema=AgentRuntimeContext,
     middleware=middleware,

@@ -22,7 +22,7 @@ middleware = [
         exit_behavior="continue",
     ),
     ToolCallLimitMiddleware(
-        tool_name="sync_room_messages",
+        tool_name="sync_group_messages",
         run_limit=1,
         exit_behavior="continue",
     ),
@@ -48,7 +48,7 @@ async def run_summary(
     """查询本次已授权范围内的未读消息并生成摘要。"""
     response =  await run_agent(
         summary_agent,
-        messages=[HumanMessage(content="请先调用 get_unread_messages 获取当前房间未读消息，再生成摘要。")],
+        messages=[HumanMessage(content="请先调用 get_unread_messages 获取当前群聊未读消息，再生成摘要。")],
         context=context,
         config=config,
     )

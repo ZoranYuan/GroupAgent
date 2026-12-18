@@ -7,7 +7,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
 
 from agent.context import AgentRuntimeContext
-from agent.state import RoomAgentState
+from agent.state import GroupAgentState
 from agent.utils.memory import build_chat_messages
 from constants.exception import (
     DETAIL_CHAT_QUESTION_MISSING,
@@ -16,7 +16,7 @@ from harness.llm.chat_agent import run_chat
 
 
 async def chat_node(
-    state: RoomAgentState,
+    state: GroupAgentState,
     config: RunnableConfig | None = None,
     *,
     runtime: Runtime[AgentRuntimeContext],

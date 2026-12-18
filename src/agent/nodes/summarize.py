@@ -5,12 +5,12 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
 
 from agent.context import AgentRuntimeContext
-from agent.state import RoomAgentState
+from agent.state import GroupAgentState
 from harness.llm.summary_agent import run_summary
 
 
 async def summarize_node(
-    state: RoomAgentState,
+    state: GroupAgentState,
     config: RunnableConfig | None = None,
     *,
     runtime: Runtime[AgentRuntimeContext],

@@ -5,11 +5,11 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
 
 from agent.context import AgentRuntimeContext
-from agent.state import RoomAgentState
+from agent.state import GroupAgentState
 
 
 async def interrupt_node(
-    state: RoomAgentState,
+    state: GroupAgentState,
     config: RunnableConfig | None = None,
     *,
     runtime: Runtime[AgentRuntimeContext],

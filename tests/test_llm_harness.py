@@ -10,14 +10,14 @@ from pydantic import SecretStr
 
 from agent.context import AgentRuntimeContext
 from agent.graph import build_dev_agent_graph
-from agent.state import AgentTask, RoomAgentState
+from agent.state import AgentTask, GroupAgentState
 from agent.tools.get_unread_messages import get_unread_messages
-from agent.tools.search_room_messages import search_messages
+from agent.tools.search_group_messages import search_messages
 from domain.auth_scope import AuthScope
 
-chat = importlib.import_module("harness.llm.chat")
-summary = importlib.import_module("harness.llm.summary")
-memory = importlib.import_module("harness.llm.memory")
+chat = importlib.import_module("harness.llm.chat_agent")
+summary = importlib.import_module("harness.llm.summary_agent")
+memory = importlib.import_module("harness.llm.summarize_memory")
 
 
 @pytest.fixture
@@ -33,32 +33,38 @@ class ToolAwareFakeModel(GenericFakeChatModel):
 @pytest.mark.anyio
 @pytest.mark.parametrize("task", [AgentTask.CHAT, AgentTask.SUMMARY])
 async def test_graph_keeps_native_text_stream_tool_events_and_new_messages(monkeypatch, task):
-    scope = AuthScope(room_id="room", token=SecretStr("test"))
+    scope = AuthScope(group_id="group", token=SecretStr("test"))
     context = AgentRuntimeContext(auth_scope=scope)
     if task is AgentTask.CHAT:
         module, attribute, node_name = chat, "chat_agent", "chat"
         tool = search_messages
-        tool_args = {"query": "昨天聊了什么？"}
+        tool_args = {"queries": [{"query": "昨天聊了什么？"}]}
+        search = AsyncMock(return_value={"status": "success", "messages": []})
+        monkeypatch.setattr("agent.tools.search_group_messages.search_group_messages", search)
     else:
         module, attribute, node_name = summary, "summary_agent", "summarize"
         tool = get_unread_messages
         tool_args = {}
         tool_module = importlib.import_module("agent.tools.get_unread_messages")
         get_messages = AsyncMock(return_value=[])
-        monkeypatch.setattr(tool_module, "get_room_unread_messages", get_messages)
+        monkeypatch.setattr(tool_module, "get_group_unread_messages", get_messages)
 
     model = ToolAwareFakeModel(messages=iter([
         AIMessage(content="", additional_kwargs={"tool_calls": [{
             "id": "call_1", "type": "function",
             "function": {"name": tool.name, "arguments": json.dumps(tool_args)},
         }]}),
-        AIMessage(content="测试回答"),
+        AIMessage(content="测试回答", additional_kwargs={"tool_calls": [{
+            "id": "answer", "type": "function",
+            "function": {"name": "ChatAgentOutput", "arguments": json.dumps({"answer": "测试回答"})},
+        }]} if task is AgentTask.CHAT else {}),
     ]))
     monkeypatch.setattr(module, attribute, create_agent(
+        response_format=chat.ChatAgentOutput if task is AgentTask.CHAT else None,
         model=model, tools=[tool], context_schema=AgentRuntimeContext, checkpointer=False,
     ))
     graph = build_dev_agent_graph()
-    state = RoomAgentState(task=task, question="昨天聊了什么？" if task is AgentTask.CHAT else None)
+    state = GroupAgentState(task=task, question="昨天聊了什么？" if task is AgentTask.CHAT else None)
     events = [event async for event in graph.astream(
         state,
         context=context,
@@ -82,6 +88,8 @@ async def test_graph_keeps_native_text_stream_tool_events_and_new_messages(monke
     assert any(isinstance(message, ToolMessage) and message.tool_call_id == "call_1" for message in update)
     if task is AgentTask.SUMMARY:
         get_messages.assert_awaited_once_with(auth_scope=scope)
+    else:
+        search.assert_awaited_once_with(query="昨天聊了什么？", auth_scope=scope, time_hint=None)
 
 
 @pytest.mark.anyio
@@ -110,3 +118,17 @@ async def test_memory_rejects_empty_or_truncated_summary(monkeypatch, response):
     monkeypatch.setattr(memory, "memory_chain", chain)
     with pytest.raises(ValueError):
         await memory.summarize_memory(previous_summary=None, messages=[], config={})
+
+
+@pytest.mark.parametrize("event", ["tool_start", "tool_end"])
+def test_sse_tool_label(event):
+    from transport.http.routers.agent import _encode_sse
+
+    data = {"name": "sync_group_messages", "status": "success"}
+    frame = _encode_sse(event, data)
+    assert frame.startswith(f"event: {event}\ndata: ")
+    assert json.loads(frame.split("data: ", 1)[1]) == {
+        "name": "sync_group_messages", "status": "success"
+    }
+    assert data["name"] == "sync_group_messages"
+    assert "sync_group_messages" in _encode_sse("token", data)
