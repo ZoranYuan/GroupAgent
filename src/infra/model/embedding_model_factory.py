@@ -27,7 +27,7 @@ async def get_embedding_model() -> BaseEmbedding:
             truncate_dim=settings.embedding_dimension,
             embed_batch_size=8,
             query_instruction=(
-                "Instruct: Given a question about a chat room's history, retrieve "
+                "Instruct: Given a question about a chat group's history, retrieve "
                 "relevant messages that contain evidence to answer it.\n"
                 "Query: "
             ),

@@ -26,7 +26,7 @@ CLUSTER_PROMPT = ChatPromptTemplate.from_messages(
         ),
         (
             "human",
-            "以下是待分析的房间消息：\n{messages}",
+            "以下是待分析的群聊消息：\n{messages}",
         ),
     ]
 )

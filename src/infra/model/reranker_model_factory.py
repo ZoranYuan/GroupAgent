@@ -9,7 +9,7 @@ from config.config import settings
 _reranker: CrossEncoder | None = None
 
 CHAT_HISTORY_INSTRUCTION = (
-    "Given a question about a chat room's history, judge whether the passage "
+    "Given a question about a chat group's history, judge whether the passage "
     "directly provides evidence answering the query. All explicit constraints, "
     "including the requested time range, must be satisfied. A passage outside "
     "the requested time range is not relevant, even if it discusses the same "

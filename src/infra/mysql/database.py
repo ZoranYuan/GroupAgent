@@ -16,6 +16,9 @@ from config.config import settings
 from constants.exception import (
     DETAIL_MYSQL_NOT_CONFIGURED,
 )
+from infra.mysql.base import Base
+# 导入所有表模型，确保 create_all 能看到它们。
+from infra.mysql.models import MessageChunk  # noqa: F401
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -55,6 +58,17 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
         _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
 
     return _session_factory
+
+
+async def init_tables() -> None:
+    """建表（幂等）：已存在的表不会重建，仅补全缺失的表。
+
+    项目没有迁移工具，新表通过启动时 create_all 自动创建。
+    """
+    get_session_factory()  # 确保 engine 已初始化
+    assert _engine is not None
+    async with _engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
 
 
 async def close_mysql() -> None:

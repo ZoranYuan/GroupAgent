@@ -46,6 +46,7 @@ async def cluster_messages(messages: Sequence[ChatMessage]) -> MessageGroups:
         try:
             result = await topic_cluster_chain.ainvoke(
                 {"messages": messages_json},
+                config={"tags": ["nostream"]},
             )
             groups = MessageGroups.model_validate(result)
             assigned = [seq for group in groups.groups for seq in group.seqs]

@@ -191,7 +191,7 @@ def combine_rerank_and_temporal_ranks(
 async def retrieve_message_chunks(
     *,
     query: str,
-    room_id: str,
+    group_id: str,
     time_hint: TimeHint | None = None,
     topk: int = settings.rag_candidate_top_k,
 ) -> list[NodeWithScore]:
@@ -202,7 +202,7 @@ async def retrieve_message_chunks(
         vector_store_query_mode=VectorStoreQueryMode.HYBRID,
         filters=MetadataFilters(
             filters=[
-                ExactMatchFilter(key="room_id", value=room_id),
+                ExactMatchFilter(key="group_id", value=group_id),
             ]
         ),
     )
