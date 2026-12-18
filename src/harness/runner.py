@@ -9,7 +9,7 @@ from langgraph.errors import GraphRecursionError
 
 from agent.context import AgentRuntimeContext
 from agent.runtime import agent_graph
-from agent.state import RoomAgentState
+from agent.state import GroupAgentState
 from config.config import settings
 from constants.exception import (
     DETAIL_AGENT_MODEL_FAILED,
@@ -22,6 +22,7 @@ from constants.exception import (
     LOG_AGENT_RUN_FAILED,
 )
 from harness.exceptions import ModelExecutionError
+from harness.observability import RunTrace
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +37,19 @@ class AgentEvent:
 
 async def stream_agent_events(
     *,
-    state: RoomAgentState,
+    state: GroupAgentState,
     thread_id: str,
     context: AgentRuntimeContext,
 ) -> AsyncIterator[AgentEvent]:
     """将模型文本和工具状态分别从 messages、custom 转换为 SSE 业务事件."""
+    # 【简历对照点 · Q32 Badcase 归因】每次 run 建一个 trace，收集工具状态、
+    # 模型回答与错误，结束时输出结构化日志（thread_id + run_id 可定位）。
+    trace = RunTrace(
+        thread_id=thread_id,
+        group_id=context.auth_scope.group_id,
+        task=state.task.value,
+        question=state.question,
+    )
     try:
         async for _namespace, mode, payload in agent_graph.astream(
             state,
@@ -56,6 +65,7 @@ async def stream_agent_events(
                 message, _metadata = payload
                 if not isinstance(message, AIMessage) or not message.text:
                     continue
+                trace.record_answer(message.text)
                 yield AgentEvent(name="token", data={"content": message.text})
 
             elif mode == "custom":
@@ -70,6 +80,12 @@ async def stream_agent_events(
                     raise ValueError(
                         DETAIL_UNSUPPORTED_CUSTOM_EVENT.format(event_type=event_type)
                     )
+                if event_type == "tool_end":
+                    trace.record_tool(
+                        name=str(payload.get("name", "")),
+                        status=str(payload.get("status", "success")),
+                        detail=str(payload.get("detail", "")),
+                    )
                 yield AgentEvent(
                     name=event_type,
                     data={
@@ -80,6 +96,7 @@ async def stream_agent_events(
                 # TODO 判断是否有中断产生，告知前端去进行处理，直接结束此轮的 agent run
                 pass
 
+        trace.finish(outcome="completed")
         yield AgentEvent(
             # 向前端发送一个 completed 事件，表示 LLM 的输出已经结束
             name="completed",
@@ -88,6 +105,8 @@ async def stream_agent_events(
 
     except GraphRecursionError:
         logger.warning(LOG_AGENT_RECURSION_LIMIT)
+        trace.record_error("graph_recursion_limit")
+        trace.finish(outcome="error")
         yield AgentEvent(
             name="error",
             data={"message": DETAIL_AGENT_RECURSION_LIMIT},
@@ -98,10 +117,12 @@ async def stream_agent_events(
         logger.exception(
             LOG_AGENT_MODEL_FAILED,
             extra={
-                "room_id": context.auth_scope.room_id,
+                "group_id": context.auth_scope.group_id,
                 "task": state.task.value,
             },
         )
+        trace.record_error("model_execution_failed")
+        trace.finish(outcome="error")
         yield AgentEvent(
             name="error",
             data={"message": DETAIL_AGENT_MODEL_FAILED},
@@ -111,10 +132,12 @@ async def stream_agent_events(
         logger.exception(
             LOG_AGENT_RUN_FAILED,
             extra={
-                "room_id": context.auth_scope.room_id,
+                "group_id": context.auth_scope.group_id,
                 "task": state.task.value,
             },
         )
+        trace.record_error("agent_run_failed")
+        trace.finish(outcome="error")
         yield AgentEvent(
             name="error",
             data={"message": DETAIL_AGENT_TASK_FAILED},

@@ -35,8 +35,8 @@ async def run_agent(
 ) -> AgentExecutionResult:
     """执行 Agent；文本继续通过 LangGraph 原生 messages 流传播。"""
     writer = get_stream_writer()
-    # 收集一次模型调用的输出，保存到 graph 的检查点中
-    responses: list[AnyMessage] = []
+    # 持久化 Agent 的最终消息状态，避免手动拼接时漏掉内部 ToolMessage。
+    agent_messages: list[AnyMessage] | None = None
     structured_response: object | None = None
     agent_run_id: str | None = None
     agent_input: InputAgentState = {"messages": list(messages)}
@@ -56,14 +56,31 @@ async def run_agent(
                     writer({"type": "tool_start", "name": event["name"]})
 
                 case "on_tool_end":
-                    assert "output" in data
-                    writer({"type": "tool_end", "name": event["name"]})
-                    responses.append(data["output"])
+                    # 【简历对照点 · Q32 检索层证据】把工具执行状态和内容摘要随
+                    # 事件带出，供 runner 写入 run 日志用于坏答案归因。
+                    tool_status = "success"
+                    tool_detail = ""
+                    tool_output = data.get("output")
+                    if isinstance(tool_output, AIMessage):
+                        tool_output = None
+                    if tool_output is not None:
+                        output_status = getattr(tool_output, "status", None)
+                        if isinstance(output_status, str):
+                            tool_status = output_status
+                        output_text = getattr(tool_output, "content", "")
+                        if isinstance(output_text, str):
+                            # 只留摘要，避免把整段消息正文写进日志。
+                            tool_detail = output_text[:200]
+                    writer({
+                        "type": "tool_end",
+                        "name": event["name"],
+                        "status": tool_status,
+                        "detail": tool_detail,
+                    })
 
                 case "on_chat_model_end":
                     assert "output" in data
                     output = data["output"]
-                    responses.append(output)
 
                     if isinstance(output, AIMessage):
                         usage = output.usage_metadata or {}
@@ -100,18 +117,22 @@ async def run_agent(
 
                 case "on_chain_end" if event.get("run_id") == agent_run_id:
                     output = data.get("output")
-                    if (
-                        isinstance(output, dict)
-                        and output.get("structured_response") is not None
-                    ):
-                        structured_response = output["structured_response"]
+                    if isinstance(output, dict):
+                        full_messages = output.get("messages")
+                        if isinstance(full_messages, list):
+                            # Agent 的最终状态含输入历史；这里只向外层 State 返回本轮新增消息。
+                            agent_messages = full_messages[len(messages) :]
+
+                        if output.get("structured_response") is not None:
+                            structured_response = output["structured_response"]
 
                 case _:
                     pass
-    if not responses:
+
+    if not agent_messages:
         raise RuntimeError(DETAIL_AGENT_NO_MESSAGES)
 
-    final_response = responses[-1]
+    final_response = agent_messages[-1]
     if isinstance(final_response, AIMessage) and final_response.invalid_tool_calls:
         raise ValueError(DETAIL_INVALID_TOOL_CALLS)
 
@@ -123,6 +144,6 @@ async def run_agent(
         raise RuntimeError(DETAIL_AGENT_NO_FINAL_ANSWER)
 
     return AgentExecutionResult(
-        messages=responses,
+        messages=agent_messages,
         structured_response=structured_response,
     )

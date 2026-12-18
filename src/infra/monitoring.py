@@ -23,21 +23,27 @@ _LATENCY_BUCKETS = (
 )
 
 RAG_RETRIEVAL_DURATION = Histogram(
-    "room_agent_rag_retrieval_duration_seconds",
+    "group_agent_rag_retrieval_duration_seconds",
     "Query embedding, hybrid retrieval, temporal ordering, and reranking duration.",
     labelnames=("outcome",),
     buckets=_LATENCY_BUCKETS,
 )
 
 LLM_TOKENS = Counter(
-    "room_agent_llm_tokens_total",
+    "group_agent_llm_tokens_total",
     "Total input and output tokens reported by chat models.",
     labelnames=("model", "direction"),
 )
 
 AGENT_FIRST_TOKEN_DURATION = Histogram(
-    "room_agent_first_token_duration_seconds",
+    "group_agent_first_token_duration_seconds",
     "Time from HTTP request handling start to the first SSE answer token.",
     labelnames=("task",),
     buckets=_LATENCY_BUCKETS,
+)
+
+TOOL_CALL_OUTCOME = Counter(
+    "group_agent_tool_call_outcome_total",
+    "Tool call results by tool and outcome, including recovery decisions.",
+    labelnames=("tool", "outcome"),
 )

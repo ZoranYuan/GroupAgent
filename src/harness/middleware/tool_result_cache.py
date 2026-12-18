@@ -1,4 +1,4 @@
-"""缓存工具调用的结果，按照 roomId + tool_name + 规范化后的参数"""
+"""缓存工具调用的结果，按照 groupId + tool_name + 规范化后的参数"""
 
 import asyncio
 import json
@@ -17,7 +17,7 @@ from agent.context import AgentRuntimeContext
 _CACHEABLE_TOOLS = frozenset(
     {
         "search_messages",
-        "sync_room_messages",
+        "sync_group_messages",
     }
 )
 
@@ -69,7 +69,7 @@ def _build_cache_key(request: ToolCallRequest) -> str | None:
         return None
 
     key_data = {
-        "room_id": context.auth_scope.room_id,
+        "group_id": context.auth_scope.group_id,
         "tool_name": tool_name,
         "args": tool_call.get("args", {}),
     }
