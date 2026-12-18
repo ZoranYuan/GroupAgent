@@ -53,14 +53,14 @@ class _Settings(BaseModel):
     )
     app_env: str = _env("APP_ENV", "development")
     server_host: str = _env("SERVER_HOST", "0.0.0.0")
-    server_port: int = int(_env("SERVER_PORT", "8000"))
+    server_port: int = int(_env("SERVER_PORT", "8003"))
     server_keep_alive_seconds: int = int(_env("SERVER_KEEP_ALIVE_SECONDS", "5"))
     server_shutdown_timeout_seconds: int = int(
         _env("SERVER_SHUTDOWN_TIMEOUT_SECONDS", "30")
     )
-    grpc_url: str = _env("IM_GRPC_URL", "")
+    grpc_url: str = _env("IM_GRPC_URL", "linux:50051")
     grpc_time_out: int = int(_env("IM_GRPC_TIMEOUT_SECONDS", "5"))
-    milvus_uri: str = _env("MILVUS_URI", "milvus:19530")
+    milvus_uri: str = _env("MILVUS_URI", "http://milvus:19530")
     embedding_model_id: str = _env(
         "EMBEDDING_MODEL_ID",
         "Qwen/Qwen3-Embedding-0.6B",
@@ -73,7 +73,7 @@ class _Settings(BaseModel):
     rag_device: str = _env("RAG_DEVICE", "cpu")
     # BM25 需要在建表时配置稀疏向量字段，使用新集合保留旧的纯向量集合。
     milvus_collection: str = _env(
-        "MILVUS_HYBRID_COLLECTION", "message_child_chunks_hybrid"
+        "MILVUS_HYBRID_COLLECTION", "group_message_child_chunks_hybrid"
     )
     mysql_url: str = Field(default=_env("MYSQL_URL"), exclude=True, repr=False)
     mysql_max_open_conns: int = int(_env("MYSQL_MAX_OPEN_CONNS", "50"))
@@ -118,6 +118,16 @@ class _Settings(BaseModel):
     )
     cluster_max_output_tokens: int = int(_env("CLUSTER_MAX_OUTPUT_TOKENS", "3072"))
 
+    kafka_bootstrap_servers: str = _env("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
+    kafka_index_topic: str = _env("KAFKA_INDEX_TOPIC", "group.index.pending")
+    kafka_index_group: str = _env("KAFKA_INDEX_GROUP", "group-agent-indexer")
+    kafka_index_max_attempts: int = int(_env("KAFKA_INDEX_MAX_ATTEMPTS", "3"))
+    kafka_index_retry_initial_seconds: float = float(
+        _env("KAFKA_INDEX_RETRY_INITIAL_SECONDS", "0.5")
+    )
+    kafka_index_retry_max_seconds: float = float(
+        _env("KAFKA_INDEX_RETRY_MAX_SECONDS", "4")
+    )
     snowflake_instance_id: str = "1"
 
     @model_validator(mode="after")
