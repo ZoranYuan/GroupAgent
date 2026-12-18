@@ -43,6 +43,8 @@ async def summarize_memory(
             "messages_json": messages_json,
             "max_tokens": settings.memory_summary_max_tokens,
         },
+        # 内部记忆摘要不应作为聊天回答流向 SSE。
+        config={**config, "tags": [*config.get("tags", []), "nostream"]},
     )
     if (
         not isinstance(response, AIMessage)
