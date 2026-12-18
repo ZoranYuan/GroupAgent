@@ -1,18 +1,4 @@
-"""Badcase 归因用的结构化运行日志。
-
-【简历对照点 · Q32 区分模型/检索/工程问题】
-每次 run 结束时打一条 JSON 日志，记录三层证据：
-- tools: 调用了哪些工具、各自 status（success/degraded/error）→ 工程层
-- retrieval: 检索返回的 status 与消息条数 → 检索层
-- answer: 模型最终回答文本 → 模型层
-
-坏答案来了按这个顺序判读：
-1. tools/retrieval 里有 degraded/error → 工程或检索问题（数据本就没到位）
-2. 证据到位但 answer 答错/编造 → 模型问题（prompt 或模型能力）
-3. answer 为空但有 error → 工程异常
-
-不引入第三方 trace 系统，用标准 logging 输出 JSON，可直接被日志采集。
-"""
+"""记录每次 Agent 运行的工具调用、回答和异常。"""
 
 import json
 import logging

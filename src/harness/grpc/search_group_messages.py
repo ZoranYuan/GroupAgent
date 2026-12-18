@@ -1,11 +1,4 @@
-"""组织子块召回、父块查询和 IM 原文获取。
-
-【简历对照点 · 检索层失败降级】
-面试讲法："向量检索/DB/IM 回源任一数据依赖故障时，返回 status=degraded
-让模型如实说明'暂时查不到'，而不是误判成'没有历史'导致编造；权限错误
-仍上抛给 SSE 层，不被降级吞掉。"
-代码位置：_degraded_result 与各 try/except 中的 GroupAuthorizationError 分支。
-"""
+"""通过子块召回和父块定位回查 IM 原文。依赖故障时返回降级结果，权限异常继续上抛。"""
 
 import logging
 from contextlib import aclosing

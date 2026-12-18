@@ -56,8 +56,7 @@ async def run_agent(
                     writer({"type": "tool_start", "name": event["name"]})
 
                 case "on_tool_end":
-                    # 【简历对照点 · Q32 检索层证据】把工具执行状态和内容摘要随
-                    # 事件带出，供 runner 写入 run 日志用于坏答案归因。
+                    # 将工具状态和结果片段随事件传给运行日志。
                     tool_status = "success"
                     tool_detail = ""
                     tool_output = data.get("output")
@@ -69,7 +68,7 @@ async def run_agent(
                             tool_status = output_status
                         output_text = getattr(tool_output, "content", "")
                         if isinstance(output_text, str):
-                            # 只留摘要，避免把整段消息正文写进日志。
+                            # 日志只保留结果的前 200 个字符。
                             tool_detail = output_text[:200]
                     writer({
                         "type": "tool_end",

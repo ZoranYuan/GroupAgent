@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "LinkChat group chat assistant for unread summaries and message Q&A."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "aiokafka>=0.15.0",
     "alembic>=1.20.1",
@@ -25,6 +25,7 @@ dependencies = [
     "snowflake-id>=1.0.2",
     "sqlalchemy[asyncio]>=2.0.55",
     "uvicorn[standard]>=0.41.0",
+    "langgraph-checkpoint-mysql[asyncmy]==3.0.0",
 ]
 
 [build-system]

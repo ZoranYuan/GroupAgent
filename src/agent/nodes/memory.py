@@ -26,12 +26,7 @@ logger = logging.getLogger(__name__)
 async def memory_node(
     state: GroupAgentState, config: RunnableConfig
 ) -> dict[str, Any]:
-    """双层渐进式压缩：先无损清理工具输出，仍超阈值再用 LLM 摘要旧轮次。
-
-    第一层（strip_tool_outputs）零信息损失、不调用模型，能降下的 token 优先用
-    它解决；只有还不够才进入有损的第二层。摘要失败时保留第一层成果，而不是
-    整体放弃，避免工具正文重新灌回上下文。
-    """
+    """先清理旧工具结果，仍超出预算时再生成增量摘要。"""
     if not state.messages or not (state.question or "").strip():
         return {}
 
@@ -52,14 +47,14 @@ async def memory_node(
         # 没有可压缩的旧轮次
         return {}
 
-    # ---- 第一层：无损清理旧轮次的工具输出 ----
+    # 只清理旧轮次，保留近期工具结果。
     stripped_older = strip_tool_outputs(older)
     after_strip_tokens = count_memory_tokens(
         [*summary_ctx, *stripped_older, *recent, question_msg]
     )
 
     if after_strip_tokens < settings.memory_trigger_tokens:
-        # 无损清理已达标：写回清理后的消息，不动摘要。
+        # 已满足预算，沿用原摘要。
         logger.info(
             "上下文第一层压缩完成（工具输出清理）：清理 %s 条工具消息，Token %s→%s",
             sum(1 for m in older if m.type == "tool"),
@@ -69,8 +64,7 @@ async def memory_node(
         writer({"type": "compress", "level": "tool_strip"})
         return {"messages": Overwrite([*stripped_older, *recent])}
 
-    # ---- 第二层：仍有损，用 LLM 摘要旧轮次 ----
-    # 摘要输入用清理后的旧轮次：工具正文本就是噪声，不必再喂给摘要模型。
+    # 使用清理后的历史生成摘要，减少模型输入。
     try:
         summary = await summarize_memory(
             previous_summary=state.conversation_summary,
@@ -78,7 +72,7 @@ async def memory_node(
             config=config,
         )
     except Exception:
-        # 摘要失败：降级保留第一层成果，不让工具正文回到上下文。
+        # 摘要失败时保留已清理的历史。
         logger.warning(LOG_MEMORY_COMPRESSION_FAILED, exc_info=True)
         writer({"type": "compress", "level": "tool_strip"})
         return {"messages": Overwrite([*stripped_older, *recent])}

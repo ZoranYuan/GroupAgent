@@ -1,13 +1,4 @@
-"""群聊索引任务消费者：在后台把 Kafka 事件转成父块/子块索引。
-
-【简历对照点 · 消费侧幂等 + 有界重试】
-1. 父块写 MySQL 前先 find_chunk_by_range 查重复用 ID；子块写 Milvus 是 upsert
-   覆盖。所以同一事件重复消费，结果收敛一致——这就是"派生数据不需要 inbox"的
-   依据。
-2. 索引过程偶发失败（DB 抖动 / Milvus 超时）做有界退避重试；耗尽后记日志并
-   **提交 offset 跳过**——因为索引是派生数据、水位没推进会让下次同步重拉重建，
-   跳过不会永久丢数据，反而能避免一条坏事件卡死整个分区。
-"""
+"""消费群聊索引任务。重试耗尽后记录失败并提交偏移量，避免阻塞后续任务。"""
 
 import asyncio
 import json
@@ -87,8 +78,7 @@ async def _consume_loop() -> None:
                     await asyncio.sleep(delay)
                     delay = min(delay * 2, settings.kafka_index_retry_max_seconds)
     finally:
-        # 连接释放统一交给 stop_consumer（避免 cancel 打断 stop 造成资源泄漏）；
-        # 这里只负责在非取消退出时兜底停止，防止直连断开后留下悬挂连接。
+        # 主动关闭时由 stop_consumer 释放连接，异常退出时在这里清理。
         if not _stop_event.is_set() and _consumer is not None:
             await _consumer.stop()
             _consumer = None

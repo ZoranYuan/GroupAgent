@@ -1,24 +1,4 @@
-"""工具调用失败护栏：分型、有界重试、错误回传自我修复。
-
-【简历对照点 · Agent 工程化 / 失败兜底】
-面试讲法："工具失败不再一律抛崩整条 SSE，而是分三型——瞬时错误退避重试、
-参数错误回传给模型自我修正、权限错误直接上抛不被降级吞；原始异常只进日志，
-只把脱敏说明回传模型，防止堆栈泄露。"
-代码位置：awrap_tool_call 的分型逻辑；_is_transient 的类型+关键词判定；
-chat_agent.py 的中间件栈顺序（护栏放最内层，避免重试被预算层拦截）。
-
-设计原则：
-- 业务工具（search_messages / sync_group_messages）保持干净，只抛原始异常；
-  所有"失败后怎么办"集中在本中间件。
-- 错误分三型：
-  1. 瞬时错误（网络/超时/限流）→ 中间件内有界退避重试，耗尽后回传安全错误给模型降级回答。
-  2. 参数错误（模型填错参数）→ 不重试，回传带原因的安全错误，让模型自我修正后重调。
-  3. 权限/配置错误（token 失效、无权限、未配置）→ 不可自我修复，直接向上抛，
-     由 SSE 层转成明确错误，避免模型反复尝试绕过权限。
-
-错误信封只把脱敏后的 safe_message 回传给模型，原始异常只进日志，不进上下文
-（防止内部路径、密钥、堆栈通过模型输出泄露）。
-"""
+"""对瞬时错误执行有限次重试，权限异常直接上抛，返回给模型的错误信息经过脱敏。"""
 
 import asyncio
 import logging
@@ -56,11 +36,7 @@ _TRANSIENT_ERROR_TYPES: tuple[type[BaseException], ...] = (
 
 
 def _is_transient(error: Exception) -> bool:
-    """判定是否为可重试的瞬时错误。
-
-    - 标准网络/超时异常按类型判定；
-    - 其它异常按消息中的状态码/关键词兜底判定，避免依赖具体 SDK 类型。
-    """
+    """先按异常类型判断，再检查错误信息中的状态码和关键词。"""
     if isinstance(error, _TRANSIENT_ERROR_TYPES):
         return True
     if isinstance(error, _PARAM_ERROR_TYPES):
@@ -94,7 +70,7 @@ class ToolErrorRecoveryMiddleware(AgentMiddleware[Any, AgentRuntimeContext, Any]
         initial_delay_seconds: float | None = None,
         max_delay_seconds: float | None = None,
     ) -> None:
-        # 复用模型重试的配置项，避免引入一套重复配置；失败分型才是这里的重点。
+        # 工具调用与模型请求共用重试配置。
         self._max_retries = (
             settings.llm_max_retries if max_retries is None else max_retries
         )

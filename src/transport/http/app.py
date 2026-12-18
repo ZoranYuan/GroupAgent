@@ -30,10 +30,7 @@ async def lifespan(app: FastAPI):
         await get_vector_index()
         await get_message_reranker()
 
-        # 【简历对照点 · Kafka 异步索引链路装配】
-        # producer 供主链路发事件；consumer 作为后台任务消费事件建索引。
-        # 二者放 lifespan 内便于本地验证；要拆独立 worker 进程时，直接复用
-        # index_consumer 的 _consume_loop 即可，生产侧代码无需改动。
+        # 请求处理期间只发布索引任务，由后台消费者构建索引。
         await start_producer()
         consumer_task = await start_consumer()
         stack.push_async_callback(stop_consumer, consumer_task)

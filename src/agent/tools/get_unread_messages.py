@@ -45,10 +45,7 @@ async def get_unread_messages(
         auth_scope=auth_scope,
     )
 
-    # 【简历对照点 · 摘要链路同样走 Kafka 建索引】
-    # 后台只做"拉增量 + 发事件"这两件快事；原来 sync_group_messages 默认
-    # index_messages=True 会在进程内直接建索引、绕过 Kafka 且进程崩了就丢。
-    # 现在显式 index_messages=False，索引统一交给 Kafka worker 异步完成。
+    # 拉取增量消息时跳过同步索引，交给 Kafka 消费者处理。
     async def _sync_and_publish() -> None:
         try:
             session_factory = get_session_factory()

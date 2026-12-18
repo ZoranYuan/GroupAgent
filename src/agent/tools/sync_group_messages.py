@@ -70,9 +70,7 @@ async def sync_group_messages(
         )
 
     if messages:
-        # 【简历对照点 · 主链路发 Kafka 即返回】
-        # 索引/Embedding全部由后台 worker 消费事件完成，主链路只负责
-        # 把增量消息交给 LLM 立即回答；发送失败也不阻塞（producer 内部吞异常）。
+        # 发布索引任务后即可返回增量消息，无需等待向量化完成。
         await publish_index_task(group_id=auth_scope.group_id, messages=messages)
 
     visible_messages = sorted(

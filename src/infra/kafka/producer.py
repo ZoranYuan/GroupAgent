@@ -40,14 +40,7 @@ async def stop_producer() -> None:
 
 
 async def publish_index_task(group_id: str, messages: Sequence[ChatMessage]) -> bool:
-    """发布一条"给该群聊建索引"的事件。
-
-    key 用 group_id：同一群聊进同一分区，保证群聊内父子块的写入顺序；
-    不同群聊落不同分区，可并行消费。与 IM 后端用 conversationID 做分区键同源。
-
-    Returns:
-        True 表示事件已投递；False 表示 Kafka 暂时不可用（已记录日志，不阻塞回答）。
-    """
+    """按群 ID 分区发布索引任务，投递失败时返回 False。"""
     if not messages:
         return False
 
@@ -64,7 +57,7 @@ async def publish_index_task(group_id: str, messages: Sequence[ChatMessage]) -> 
         )
         return True
     except Exception as error:
-        # 主链路已经拿到消息要回答，这里绝不能抛异常打断 SSE 流。
+        # 索引投递失败不应中断当前 SSE 响应。
         logger.warning(
             "索引事件投递失败（索引可能延迟重建）：group=%s n=%d error=%s",
             group_id,

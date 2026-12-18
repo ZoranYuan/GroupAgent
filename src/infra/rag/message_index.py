@@ -16,14 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def _stable_id(*parts: str | int) -> str:
-    """由业务定位信息生成确定性 ID（同输入永远同 ID）。
-
-    【简历对照点 · 消费幂等的基石】
-    父块 ID = hash(group_id, seq_start, seq_end)；子块 ID = hash(group_id, parent_id, index)。
-    重跑索引时 ID 不变，Milvus upsert 按 ID 覆盖 → 重复消费结果收敛，不会残留
-    重复子块。这是"派生数据只需 at-least-once + 幂等消费"能成立的前提。
-    位置锚点不含消息正文/topic 文本，故消息编辑或 LLM 聚类文案波动都不会换 ID。
-    """
+    """根据分块位置生成稳定 ID，重复索引时覆盖同一条记录。"""
     raw = "|".join(str(part) for part in parts)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
@@ -80,9 +73,7 @@ async def build_message_chunks(
     children: list[TextNode] = []
 
     for batch in _parent_batches(messages=messages):
-        # 父块 ID 确定性：由群聊 + seq 范围算出，重跑复用同一个 ID。
-        # 旧实现先查库找已有父块、找不到才用雪花 ID；改成确定性 ID 后不再需要
-        # 这次查询（省一次 DB 往返），且重跑天然覆盖，不产生重复父块。
+        # 父块由群 ID 和消息序号范围确定。
         parent = MessageChunk(
             id=_stable_id("parent", group_id, batch[0].seq, batch[-1].seq),
             group_id=group_id,
@@ -126,8 +117,7 @@ async def build_message_chunks(
                 )
                 children.append(
                     TextNode(
-                        # 子块 ID = hash(group_id, 父块ID, 序号)。同一批消息重跑
-                        # topic/分组若稳定则 ID 完全一致，upsert 覆盖收敛。
+                        # 子块按其在父块中的位置编号。
                         id_=_stable_id("child", group_id, parent.id, child_index),
                         # 每个 children 需要单独拼接上主题
                         text=f"{topic_prefix}{content}",
@@ -170,15 +160,8 @@ async def index_group_messages(*, group_id: str, messages: Sequence[ChatMessage]
 
     parents, children = await build_message_chunks(group_id=group_id, messages=messages)
 
-    # 【简历对照点 · 跨存储 dual-write 的顺序修正】
-    # 先写 Milvus 子块，成功后最后写 MySQL 父块（父块 = 水位标记）。
-    # 原因：get_group_latest_seq 取父块 max(seq_end) 当同步水位，若先写父块，
-    # 子块失败时水位已推进 → 这批消息被永久跳过、检索缺失。反过来：
-    #   - 子块失败 → 父块没写 → 水位不动 → 下次同步重拉重建；
-    #   - 子块成功/父块失败 → 孤儿子块（回源查不到父块被过滤，无害），重跑被
-    #     确定性 ID 的 upsert 覆盖收敛。
-    # 代价：父块与子块无法原子，但父块只是"可重建的完成标记"，顺序保证了
-    # "水位推进 ⇒ 子块已建"这个单向不变量。
+    # MySQL 父块的最大 seq_end 是同步水位。
+    # 先写入 Milvus 子块，避免索引失败时提前推进水位。
     if children:
         # 模型首次可能需要下载到本地，所以这里异步执行
         index = await get_vector_index()

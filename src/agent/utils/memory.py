@@ -9,21 +9,7 @@ from agent.state import GroupAgentState
 
 
 def strip_tool_outputs(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
-    """第一层无损压缩：清空旧 ToolMessage 正文，保留协议结构.
-
-    【简历对照点 · 双层渐进式上下文压缩】
-    面试讲法："压缩分两级，先无损清工具输出（保留 tool_call_id 维持协议
-    完整），降不下来才调 LLM 摘要旧轮次；摘要失败保留第一层成果。"
-    本函数实现第一层；第二层在 agent/nodes/memory.py 的 memory_node。
-
-    工具结果通常是上下文里最长的部分，而模型在后续轮次一般只需要知道
-    "调用过哪个工具、结果是否成功"，不需要完整正文。清空正文但保留
-    tool_call_id / name / status，可维持 AIMessage.tool_calls 与 ToolMessage
-    的一一对应，避免 OpenAI 协议校验失败。
-
-    AIMessage 的 tool_calls 参数（模型原本生成的参数）同样保留——它是协议
-    完整性的另一半。只动 ToolMessage.content，不动任何调用结构。
-    """
+    """用占位符替换工具结果正文，保留 tool_call_id 与模型调用的对应关系。"""
     result: list[AnyMessage] = []
     for message in messages:
         if isinstance(message, ToolMessage):

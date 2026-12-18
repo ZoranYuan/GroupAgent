@@ -42,8 +42,7 @@ async def stream_agent_events(
     context: AgentRuntimeContext,
 ) -> AsyncIterator[AgentEvent]:
     """将模型文本和工具状态分别从 messages、custom 转换为 SSE 业务事件."""
-    # 【简历对照点 · Q32 Badcase 归因】每次 run 建一个 trace，收集工具状态、
-    # 模型回答与错误，结束时输出结构化日志（thread_id + run_id 可定位）。
+    # 按 run_id 汇总本次请求的工具调用、回答和异常。
     trace = RunTrace(
         thread_id=thread_id,
         group_id=context.auth_scope.group_id,
